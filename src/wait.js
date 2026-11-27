@@ -14,13 +14,27 @@ function bareSymbol(s) {
   return i >= 0 ? str.slice(i + 1) : str;
 }
 
+// US stock / ETF listing venues TradingView swaps between: without a real-time NASDAQ / NYSE
+// entitlement it resolves NASDAQ:AAPL to BATS:AAPL (Cboe BZX), AMEX:SPY to BATS:SPY.
+const US_EQUITY_EXCHANGES = new Set(['NASDAQ', 'NYSE', 'AMEX', 'NYSEARCA', 'ARCA', 'BATS']);
+
+function exchangeOf(s) {
+  const i = s.lastIndexOf(':');
+  return i >= 0 ? s.slice(0, i) : '';
+}
+
 // True when the chart symbol matches the request. When both carry an exchange prefix the
-// exchange must match too (BINANCE:BTCUSDT != COINBASE:BTCUSDT); a bare ticker matches any
-// exchange (from upstream PR #563).
+// exchange must match too (BINANCE:BTCUSDT != COINBASE:BTCUSDT), except between US equity
+// venues (NASDAQ:AAPL == BATS:AAPL); a bare ticker matches any exchange (from upstream PR #563).
 export function symbolMatches(expected, actual) {
   const want = String(expected || '').toUpperCase();
   const got = String(actual || '').toUpperCase();
-  if (want.includes(':') && got.includes(':')) return want === got;
+  if (want.includes(':') && got.includes(':')) {
+    if (want === got) return true;
+    return US_EQUITY_EXCHANGES.has(exchangeOf(want))
+      && US_EQUITY_EXCHANGES.has(exchangeOf(got))
+      && bareSymbol(want) === bareSymbol(got);
+  }
   return bareSymbol(want) === bareSymbol(got);
 }
 
